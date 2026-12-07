@@ -17,7 +17,7 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 | 2 | Othello end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
 | 3 | Maze end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
 | 4 | Site shell and GitHub Pages deploy | ⏳ |
-| 5 | Datadew Valley and State Machine Visualizer | ⏳ |
+| 5 | Datadew Valley and State Machine Visualizer | 🔄 Datadew Valley done |
 | 6 | DIAL.fm page | ⏳ |
 | 7 | Mosaic Learning+ guest mode | ⏳ |
 
@@ -70,7 +70,20 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 - 🙋 OK to push this repo; choose the address (`joshualbala.github.io/portfolio-site/`
   or rename the repo for `joshualbala.github.io`); bio text, email, LinkedIn URL.
 
-## 5–7 ⏳
+## 5. Datadew Valley and State Machine Visualizer 🔄
+
+- ✅ Datadew Valley page (`/projects/datadew-valley/`) with an "Open Datadew
+  Valley" link to its own live site (joshualbala.github.io/Datadew-Valley/)
+  and a link to its public repo. Change from the spec: it links to that
+  deployment instead of building a second copy into this site, so there is
+  one version to maintain.
+- ✅ New optional `site` field in project headers for projects that already
+  run live elsewhere.
+- 🙋 Text: what the study looked at, your role, and what you learned (marked
+  `TODO(Josh)` in `content/projects/datadew-valley.md`).
+- ⏳ State Machine Visualizer: waiting on the course's OK (see below).
+
+## 6–7 ⏳
 
 Not started. Open items for Josh from the spec: teammates' and CS1680
 partner's OK to show Mosaic Learning+ and DIAL.fm; the course's OK for the

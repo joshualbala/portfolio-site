@@ -16,6 +16,8 @@ const projects = defineCollection({
     summary: z.string(),
     // Only for projects whose code may be public. Course projects leave it out.
     repo: z.url().optional(),
+    // Where the project already runs live on its own site, if it does.
+    site: z.url().optional(),
     order: z.number().default(100),
   }),
 });
