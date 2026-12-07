@@ -1,0 +1,78 @@
+# Builds the site and publishes it to GitHub Pages.
+# Guide: docs/github-actions.md
+#
+# A workflow is a list of jobs; a job is a list of steps that run in order on
+# a fresh virtual machine (a "runner"). This one has two jobs: build, then
+# deploy.
+
+name: Deploy site
+
+# "on" says when the workflow runs.
+on:
+  push:
+    branches: [main] # every push to main...
+  workflow_dispatch: # ...and a "Run workflow" button in the Actions tab
+
+# What the automatic GITHUB_TOKEN may do. Ask for no more than needed.
+permissions:
+  contents: read # check out the code
+  pages: write # publish to Pages
+  id-token: write # prove to Pages that this run is really from this repo
+
+# If you push twice quickly, the older deploy is cancelled so the newest
+# always wins.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # "uses" runs someone else's packaged action; @v7 pins its major version.
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm # reuse downloaded packages between runs
+
+      # "run" runs shell commands.
+      - name: Install packages
+        run: npm ci
+
+      # The same three checks as on your machine. If any fails, the job stops
+      # here and nothing is published.
+      - name: Keep course code out
+        run: npm run guard
+
+      - name: Type check
+        run: npm run check
+
+      - name: Build
+        run: npm run build
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      # Hands dist/ to the deploy job. Jobs run on separate machines, so files
+      # pass between them as "artifacts".
+      - name: Upload the built site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build # wait for build to succeed
+    runs-on: ubuntu-latest
+    # An "environment" records each deploy and shows its URL on the run page
+    # and in the repo's sidebar.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment # lets the url line above read this step's output
+        uses: actions/deploy-pages@v5

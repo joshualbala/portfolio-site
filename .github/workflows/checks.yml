@@ -1,0 +1,48 @@
+# Runs the checks on pull requests, so a change is tested before it reaches
+# main (and the site). Guide: docs/github-actions.md
+
+name: Checks
+
+on:
+  pull_request: # any pull request into any branch
+  push:
+    branches-ignore: [main] # pushes to other branches; main is covered by Deploy site
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # A "matrix" runs the same job once per value: here, two Node versions,
+    # side by side. Delete a version to try it; add 25 when it is out.
+    strategy:
+      matrix:
+        node: [22, 24]
+    name: Checks (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+      - run: npm run guard
+      - run: npm run check
+      - run: npm run build
+
+      # Write a short report on the run's summary page. Anything appended to
+      # the file named by $GITHUB_STEP_SUMMARY appears there, in Markdown.
+      - name: Summary
+        run: |
+          pages=$(find dist -name index.html | wc -l | tr -d ' ')
+          size=$(du -sh dist | cut -f1)
+          {
+            echo "### ✅ Checks passed on Node ${{ matrix.node }}"
+            echo ""
+            echo "| Pages built | Site size |"
+            echo "| --- | --- |"
+            echo "| $pages | $size |"
+          } >> "$GITHUB_STEP_SUMMARY"

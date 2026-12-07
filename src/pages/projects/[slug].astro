@@ -18,6 +18,9 @@ export async function getStaticPaths() {
 const { project } = Astro.props;
 const { Content } = await render(project);
 const Demo = demos[project.id as keyof typeof demos];
+const site = project.data.site?.startsWith('http')
+  ? project.data.site
+  : project.data.site && `${import.meta.env.BASE_URL}${project.data.site}`;
 const modeLabel = { server: 'live demo', static: 'runs in your browser', recorded: 'recorded demo' }[project.data.demo];
 ---
 
@@ -31,10 +34,10 @@ const modeLabel = { server: 'live demo', static: 'runs in your browser', recorde
     <span class="tag">{modeLabel}</span>
   </p>
   {
-    (project.data.site || project.data.repo) && (
+    (site || project.data.repo) && (
       <p class="links">
-        {project.data.site && (
-          <a class="open" href={project.data.site}>
+        {site && (
+          <a class="open" href={site}>
             Open {project.data.title} ↗
           </a>
         )}

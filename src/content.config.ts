@@ -16,8 +16,9 @@ const projects = defineCollection({
     summary: z.string(),
     // Only for projects whose code may be public. Course projects leave it out.
     repo: z.url().optional(),
-    // Where the project already runs live on its own site, if it does.
-    site: z.url().optional(),
+    // Where the project runs live: a full URL for its own site, or a path on
+    // this site such as "projects/state-machine-visualizer/" for a static build.
+    site: z.union([z.url(), z.string().regex(/^[a-z0-9][a-z0-9/_-]*\/$/)]).optional(),
     order: z.number().default(100),
   }),
 });

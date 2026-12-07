@@ -1,0 +1,57 @@
+# Once a week, checks that the demo server on Render still wakes up and
+# answers. If it doesn't, the run fails and GitHub emails you.
+# Guide: docs/github-actions.md
+#
+# This is a check, not a keep-alive: one wake-up a week uses about 15 minutes
+# of Render's 750 free hours a month.
+
+name: Demo server health
+
+on:
+  schedule:
+    # cron: minute hour day-of-month month day-of-week, in UTC.
+    # "0 14 * * 1" = 14:00 UTC every Monday (9 or 10 am in Providence).
+    - cron: '0 14 * * 1'
+  workflow_dispatch: # "Run workflow" button, to check any time
+
+permissions: {} # needs no access to the repo at all
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # "env" values are available to every step as environment variables.
+    env:
+      DEMO_API: https://portfolio-demos-oygs.onrender.com
+    steps:
+      - name: Wake the server and wait for it
+        id: wake
+        run: |
+          start=$(date +%s)
+          # A sleeping free server takes about a minute to wake: try for 3.
+          for attempt in $(seq 1 18); do
+            if body=$(curl -fsS --max-time 10 "$DEMO_API/api/health"); then
+              seconds=$(( $(date +%s) - start ))
+              echo "Awake after ${seconds}s: $body"
+              # Step outputs: later steps read these as steps.wake.outputs.<name>.
+              echo "seconds=$seconds" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Attempt $attempt: not awake yet"
+            sleep 10
+          done
+          echo "::error::The demo server did not answer within 3 minutes."
+          exit 1
+
+      - name: Try a real request
+        run: |
+          # Send the site's Origin, as a browser would, and check Othello starts.
+          curl -fsS --max-time 10 -X POST \
+            -H "Origin: https://joshualbala.github.io" \
+            "$DEMO_API/api/othello/new" | grep -q '"toMove":"W"'
+          echo "Othello answered."
+
+      - name: Summary
+        run: |
+          echo "### 🟢 Demo server is up" >> "$GITHUB_STEP_SUMMARY"
+          echo "Woke and answered in **${{ steps.wake.outputs.seconds }}s**." >> "$GITHUB_STEP_SUMMARY"

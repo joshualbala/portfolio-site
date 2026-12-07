@@ -16,7 +16,7 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 | 1 | Private demo repo, course files, Docker image | ✅ 2026-12-06 |
 | 2 | Othello end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
 | 3 | Maze end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
-| 4 | Site shell and GitHub Pages deploy | ⏳ |
+| 4 | Site shell and GitHub Pages deploy | 🔄 workflows ready; home page and first deploy left |
 | 5 | Datadew Valley and State Machine Visualizer | 🔄 Datadew Valley done |
 | 6 | DIAL.fm page | ⏳ |
 | 7 | Mosaic Learning+ guest mode | ⏳ |
@@ -63,10 +63,19 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
   console errors. `npm run check` (Astro type check) is clean.
 - 🙋 Text: "What I learned" (marked `TODO(Josh)` in `content/projects/maze.md`).
 
-## 4. Site shell and GitHub Pages ⏳
+## 4. Site shell and GitHub Pages 🔄
 
 - ⏳ Home page: bio, contact email, GitHub and LinkedIn, project cards.
-- ⏳ GitHub Actions workflow publishing to Pages.
+- ✅ GitHub Actions: `deploy.yml` (guard, type check, build, publish to Pages
+  on push to main), `checks.yml` (same checks on pull requests, Node 22 and
+  24), `demo-health.yml` (weekly and on demand: wakes the demo server and
+  makes a real request). All pass `actionlint`.
+- ✅ `npm run guard`: fails if course code, course-language source files or
+  compiled programs are in this repo; runs before every deploy. Tested
+  against planted files.
+- ✅ [DEPLOY.md](DEPLOY.md): deploy steps for Josh; [docs/github-actions.md](docs/github-actions.md):
+  how the workflows work, with exercises.
+- 🙋 First deploy: Josh follows DEPLOY.md (turn on Pages, push).
 - 🙋 OK to push this repo; choose the address (`joshualbala.github.io/portfolio-site/`
   or rename the repo for `joshualbala.github.io`); bio text, email, LinkedIn URL.
 
@@ -88,6 +97,15 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 Not started. Open items for Josh from the spec: teammates' and CS1680
 partner's OK to show Mosaic Learning+ and DIAL.fm; the course's OK for the
 State Machine Visualizer copy; the DIAL.fm video; a Piston API key.
+
+## Adding future projects
+
+[docs/adding-a-project.md](docs/adding-a-project.md) is a step-by-step
+procedure another agent can follow when given a zip: inspect the files,
+choose a mode (link, static, server or recorded), write the content file,
+check, commit. `AGENTS.md` and `CLAUDE.md` in both repos point agents to it.
+Project headers' `site:` field takes a full URL or a path on this site
+(`projects/<slug>/`) for static builds.
 
 ## Decisions and open questions
 

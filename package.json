@@ -11,7 +11,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "demo-server": "docker run --rm -p 8080:8080 -e ALLOWED_ORIGINS=http://localhost:4321 portfolio-demos",
-    "check": "astro check"
+    "check": "astro check",
+    "guard": "node scripts/guard-course-code.mjs"
   },
   "dependencies": {
     "astro": "^7.4.14"
