@@ -1,0 +1,32 @@
+---
+// Overlay shown over a demo while the free demo server wakes up.
+// Place it inside a position: relative container; lib/waking.ts drives it.
+---
+
+<div class="waking" data-waking hidden>
+  <p class="label">Waking up the demo server, up to a minute</p>
+  <p class="muted"><span data-elapsed>0</span>s<span class="cursor" aria-hidden="true"></span></p>
+</div>
+
+<style>
+  .waking {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1rem;
+    background: rgba(11, 13, 15, 0.85);
+    border-radius: 8px;
+  }
+
+  .waking[hidden] {
+    display: none;
+  }
+
+  .waking p {
+    margin: 0.25rem 0;
+  }
+</style>

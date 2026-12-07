@@ -1,0 +1,393 @@
+---
+// Maze generator and solver. Both run as the original C programs on the
+// private demo server; this component draws the maze and animates the result.
+import DemoWaking from './DemoWaking.astro';
+---
+
+<section class="maze" data-maze aria-label="Maze demo">
+  <form class="controls" data-form>
+    <label class="label">rows <input name="rows" type="number" min="2" max="100" value="20" required /></label>
+    <label class="label">cols <input name="cols" type="number" min="2" max="100" value="30" required /></label>
+    <button type="submit" data-generate disabled>Generate</button>
+    <button type="button" data-solve disabled>Solve</button>
+    <button type="button" class="secondary" data-skip hidden>Skip</button>
+  </form>
+
+  <div class="frame" data-frame>
+    <canvas data-canvas aria-label="Maze" role="img"></canvas>
+    <DemoWaking />
+  </div>
+
+  <p class="legend muted">
+    <span class="key start"></span> start <span class="key end"></span> end
+    <span class="key visited"></span> visited <span class="key path"></span> path
+    · Click a room to move the start, then the end.
+  </p>
+  <p class="status" data-status role="status" aria-live="polite">Loading…</p>
+</section>
+
+<script>
+  import { DemoError, post } from '../lib/demo-api';
+  import { whenAwake } from '../lib/waking';
+
+  type Room = [number, number];
+  interface Maze {
+    rows: number;
+    cols: number;
+    cells: string[];
+  }
+  interface Solution {
+    mode: 'PRUNED' | 'FULL';
+    path: Room[];
+  }
+
+  const NORTH = 1;
+  const SOUTH = 2;
+  const WEST = 4;
+  const EAST = 8;
+  const ANIMATION_MS = 6000;
+
+  function css(name: string) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function mount(root: HTMLElement) {
+    const form = root.querySelector<HTMLFormElement>('[data-form]')!;
+    const generateBtn = root.querySelector<HTMLButtonElement>('[data-generate]')!;
+    const solveBtn = root.querySelector<HTMLButtonElement>('[data-solve]')!;
+    const skipBtn = root.querySelector<HTMLButtonElement>('[data-skip]')!;
+    const frame = root.querySelector<HTMLElement>('[data-frame]')!;
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-canvas]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const ctx = canvas.getContext('2d')!;
+
+    let maze: Maze | null = null;
+    let start: Room = [0, 0];
+    let end: Room = [0, 0];
+    let nextPick: 'start' | 'end' = 'start';
+    let visited: Room[] = [];
+    let path: Room[] = [];
+    let animation = 0;
+    let finishAnimation: (() => void) | null = null;
+    let busy = false;
+
+    const colors = {
+      bg: css('--surface') || '#13171b',
+      wall: css('--text') || '#dfe5ea',
+      accent: css('--accent') || '#7ee2a8',
+      start: '#7cc4ff',
+      end: '#ff9f6b',
+      visited: '#2b4b64',
+    };
+
+    function setStatus(text: string, error = false) {
+      status.textContent = text;
+      status.classList.toggle('error', error);
+    }
+
+    function setBusy(value: boolean) {
+      busy = value;
+      generateBtn.disabled = value;
+      solveBtn.disabled = value || !maze;
+    }
+
+    function size() {
+      const width = frame.clientWidth;
+      if (!maze) return { width, height: width * (2 / 3), cell: 0 };
+      const cell = width / maze.cols;
+      return { width, height: cell * maze.rows, cell };
+    }
+
+    function draw(visitedCount = visited.length, showPath = path.length > 0) {
+      const { width, height, cell } = size();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.style.height = `${height}px`;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = colors.bg;
+      ctx.fillRect(0, 0, width, height);
+      if (!maze) return;
+
+      ctx.fillStyle = colors.visited;
+      for (let i = 0; i < visitedCount && i < visited.length; i++) {
+        const [r, c] = visited[i];
+        ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+
+      const room = ([r, c]: Room, color: string) => {
+        const inset = Math.max(1, cell * 0.18);
+        ctx.fillStyle = color;
+        ctx.fillRect(c * cell + inset, r * cell + inset, cell - 2 * inset, cell - 2 * inset);
+      };
+      room(start, colors.start);
+      room(end, colors.end);
+
+      if (showPath && path.length > 1) {
+        line(path, colors.accent, Math.max(1.5, cell * 0.3));
+      } else if (visitedCount > 0 && visitedCount <= visited.length) {
+        // The search's current room while animating.
+        room(visited[visitedCount - 1], colors.accent);
+      }
+
+      ctx.strokeStyle = colors.wall;
+      ctx.lineWidth = Math.max(1, Math.min(2, cell * 0.08));
+      ctx.lineCap = 'square';
+      ctx.beginPath();
+      for (let r = 0; r < maze.rows; r++) {
+        const row = maze.cells[r];
+        for (let c = 0; c < maze.cols; c++) {
+          const walls = parseInt(row[c], 16);
+          const x = c * cell;
+          const y = r * cell;
+          if (walls & NORTH) { ctx.moveTo(x, y); ctx.lineTo(x + cell, y); }
+          if (walls & WEST) { ctx.moveTo(x, y); ctx.lineTo(x, y + cell); }
+          if (walls & SOUTH) { ctx.moveTo(x, y + cell); ctx.lineTo(x + cell, y + cell); }
+          if (walls & EAST) { ctx.moveTo(x + cell, y); ctx.lineTo(x + cell, y + cell); }
+        }
+      }
+      ctx.stroke();
+    }
+
+    function line(rooms: Room[], color: string, width: number) {
+      const { cell } = size();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      rooms.forEach(([r, c], i) => {
+        const x = (c + 0.5) * cell;
+        const y = (r + 0.5) * cell;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function stopAnimation() {
+      cancelAnimationFrame(animation);
+      finishAnimation?.();
+      finishAnimation = null;
+      skipBtn.hidden = true;
+    }
+
+    function clearSolution() {
+      stopAnimation();
+      visited = [];
+      path = [];
+    }
+
+    function describeEnds() {
+      return `start row ${start[0] + 1}, col ${start[1] + 1}; end row ${end[0] + 1}, col ${end[1] + 1}`;
+    }
+
+    function fail(err: unknown) {
+      setStatus(err instanceof DemoError ? err.message : 'Something went wrong.', true);
+    }
+
+    async function generate() {
+      const rows = Number(form.rows.value);
+      const cols = Number(form.cols.value);
+      if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 2 || cols < 2 || rows > 100 || cols > 100) {
+        setStatus('Rows and columns must each be 2 to 100.', true);
+        return;
+      }
+      clearSolution();
+      setBusy(true);
+      setStatus(`Generating a ${rows} by ${cols} maze…`);
+      try {
+        maze = await post<Maze>('/api/maze/generate', { rows, cols });
+        start = [0, 0];
+        end = [rows - 1, cols - 1];
+        nextPick = 'start';
+        draw();
+        setStatus(`A ${rows} by ${cols} maze. Press Solve, or click rooms to move the start and end.`);
+      } catch (err) {
+        fail(err);
+      }
+      setBusy(false);
+    }
+
+    async function solve() {
+      if (!maze) return;
+      clearSolution();
+      setBusy(true);
+      setStatus('Solving…');
+      const body = { rows: maze.rows, cols: maze.cols, cells: maze.cells, start, end };
+      let full: Solution;
+      let pruned: Solution;
+      try {
+        [full, pruned] = await Promise.all([
+          post<Solution>('/api/maze/solve', { ...body, full: true }),
+          post<Solution>('/api/maze/solve', { ...body, full: false }),
+        ]);
+      } catch (err) {
+        fail(err);
+        setBusy(false);
+        return;
+      }
+      visited = full.path;
+      const done = () => {
+        path = pruned.path;
+        draw(visited.length, true);
+        setBusy(false);
+        setStatus(
+          `Depth-first search visited ${visited.length} rooms, backtracking included; ` +
+            `the path is ${path.length} rooms long.`,
+        );
+      };
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        done();
+        return;
+      }
+      setStatus('Searching: every room the depth-first search visits, in order…');
+      finishAnimation = done;
+      skipBtn.hidden = false;
+      const began = performance.now();
+      const duration = Math.min(ANIMATION_MS, Math.max(1500, visited.length * 25));
+      const step = (now: number) => {
+        const shown = Math.min(visited.length, Math.ceil(((now - began) / duration) * visited.length));
+        draw(shown, false);
+        if (shown < visited.length) {
+          animation = requestAnimationFrame(step);
+        } else {
+          stopAnimation();
+        }
+      };
+      animation = requestAnimationFrame(step);
+    }
+
+    canvas.addEventListener('click', (e) => {
+      if (!maze || busy) return;
+      const rect = canvas.getBoundingClientRect();
+      const cell = rect.width / maze.cols;
+      const room: Room = [
+        Math.min(maze.rows - 1, Math.floor((e.clientY - rect.top) / cell)),
+        Math.min(maze.cols - 1, Math.floor((e.clientX - rect.left) / cell)),
+      ];
+      const other = nextPick === 'start' ? end : start;
+      if (room[0] === other[0] && room[1] === other[1]) {
+        setStatus('The start and end must be different rooms.', true);
+        return;
+      }
+      clearSolution();
+      if (nextPick === 'start') start = room;
+      else end = room;
+      nextPick = nextPick === 'start' ? 'end' : 'start';
+      draw();
+      setStatus(`Set ${describeEnds()}. Press Solve.`);
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      generate();
+    });
+    solveBtn.addEventListener('click', solve);
+    skipBtn.addEventListener('click', stopAnimation);
+    new ResizeObserver(() => {
+      if (!finishAnimation) draw();
+    }).observe(frame);
+
+    draw();
+    (async () => {
+      if (await whenAwake(root, status)) {
+        await generate();
+      } else {
+        generateBtn.disabled = false;
+      }
+    })();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-maze]').forEach(mount);
+</script>
+
+<style>
+  .maze {
+    margin: 1.5rem 0 2rem;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.9rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .controls label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  .controls input {
+    width: 4.5rem;
+    font: inherit;
+    font-family: var(--mono);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.35rem 0.5rem;
+  }
+
+  .frame {
+    position: relative;
+    min-height: 8rem;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    border-radius: 8px;
+    cursor: crosshair;
+  }
+
+  .legend {
+    margin: 0.6rem 0 0;
+    font-size: 0.85rem;
+  }
+
+  .key {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin: 0 0.15rem 0 0.4rem;
+    vertical-align: -0.05em;
+    border-radius: 2px;
+  }
+
+  .key:first-child {
+    margin-left: 0;
+  }
+
+  .key.start {
+    background: #7cc4ff;
+  }
+
+  .key.end {
+    background: #ff9f6b;
+  }
+
+  .key.visited {
+    background: #2b4b64;
+  }
+
+  .key.path {
+    background: var(--accent);
+  }
+
+  .status {
+    min-height: 1.6em;
+    margin: 0.5rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+  }
+
+  .status.error {
+    color: var(--danger);
+  }
+</style>

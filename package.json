@@ -10,9 +10,14 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "demo-server": "docker run --rm -p 8080:8080 -e ALLOWED_ORIGINS=http://localhost:4321 portfolio-demos"
+    "demo-server": "docker run --rm -p 8080:8080 -e ALLOWED_ORIGINS=http://localhost:4321 portfolio-demos",
+    "check": "astro check"
   },
   "dependencies": {
     "astro": "^7.4.14"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
   }
 }

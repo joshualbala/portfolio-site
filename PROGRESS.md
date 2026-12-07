@@ -15,7 +15,7 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 | --- | --- | --- |
 | 1 | Private demo repo, course files, Docker image | ✅ 2026-12-06 |
 | 2 | Othello end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
-| 3 | Maze end to end | 🔄 |
+| 3 | Maze end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
 | 4 | Site shell and GitHub Pages deploy | ⏳ |
 | 5 | Datadew Valley and State Machine Visualizer | ⏳ |
 | 6 | DIAL.fm page | ⏳ |
@@ -47,14 +47,21 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 - 🙋 Text: the minimax paragraph and "What I learned" (marked `TODO(Josh)` in
   `content/projects/othello.md`).
 
-## 3. Maze end to end 🔄
+## 3. Maze end to end ✅
 
 - ✅ Maze API live on Render (`/api/maze/generate`, `/api/maze/solve`).
-- ⏳ Maze page: grid from the hex cells, row and column inputs up to 100,
-  Generate and Solve.
-- ⏳ Solving animation: full visit order, then the shortest path.
-- ⏳ Browser test.
-- 🙋 Text: project description and what you learned.
+- ✅ Maze page (`/projects/maze/`): the maze drawn on a canvas from the hex
+  cells, row and column inputs (2 to 100), Generate and Solve.
+- ✅ Start and end default to opposite corners; clicking a room moves the
+  start, then the end. The same room for both is refused.
+- ✅ Solving animation: every room the search visits, in order, then the path
+  from start to end. Skip button; no animation with reduced motion.
+- ✅ Waking screen shared with Othello (`DemoWaking.astro`, `lib/waking.ts`).
+- ✅ Tested in headless Chrome: 20 by 30 and 100 by 100 mazes, animation and
+  Skip, custom start and end including a path to the top-left room; every
+  path started and ended at the chosen rooms; Othello still works; no
+  console errors. `npm run check` (Astro type check) is clean.
+- 🙋 Text: "What I learned" (marked `TODO(Josh)` in `content/projects/maze.md`).
 
 ## 4. Site shell and GitHub Pages ⏳
 

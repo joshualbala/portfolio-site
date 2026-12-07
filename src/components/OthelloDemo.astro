@@ -1,6 +1,7 @@
 ---
 // Two players on one screen. The board rules run on the private demo server;
 // this component only draws the state it gets back and sends clicks.
+import DemoWaking from './DemoWaking.astro';
 ---
 
 <section class="othello" data-othello aria-label="Othello demo">
@@ -11,17 +12,15 @@
 
   <div class="frame">
     <svg class="board" viewBox="0 0 8 8" role="grid" aria-label="Othello board" data-board></svg>
-    <div class="waking" data-waking hidden>
-      <p class="label">Waking up the demo server, up to a minute</p>
-      <p class="muted"><span data-elapsed>0</span>s<span class="cursor" aria-hidden="true"></span></p>
-    </div>
+    <DemoWaking />
   </div>
 
   <p class="status" data-status role="status" aria-live="polite">Loading…</p>
 </section>
 
 <script>
-  import { DemoError, post, waitForServer } from '../lib/demo-api';
+  import { DemoError, post } from '../lib/demo-api';
+  import { whenAwake } from '../lib/waking';
 
   type Player = 'B' | 'W';
   interface GameState {
@@ -42,8 +41,6 @@
     const status = root.querySelector<HTMLElement>('[data-status]')!;
     const score = root.querySelector<HTMLElement>('[data-score]')!;
     const newGame = root.querySelector<HTMLButtonElement>('[data-new]')!;
-    const waking = root.querySelector<HTMLElement>('[data-waking]')!;
-    const elapsed = root.querySelector<HTMLElement>('[data-elapsed]')!;
 
     let state: GameState | null = null;
     let lastMove: [number, number] | null = null;
@@ -152,19 +149,10 @@
 
     draw();
     (async () => {
-      try {
-        await waitForServer((seconds) => {
-          waking.hidden = false;
-          elapsed.textContent = String(seconds);
-          status.textContent = 'The demo server sleeps when nobody is using it.';
-        });
-      } catch (err) {
-        waking.hidden = true;
-        showError(err);
+      if (!(await whenAwake(root, status))) {
         newGame.disabled = false;
         return;
       }
-      waking.hidden = true;
       await run(() => post<GameState>('/api/othello/new'), null);
     })();
   }
@@ -251,27 +239,6 @@
 
   .board :global(.move:focus-visible .hint) {
     opacity: 1;
-  }
-
-  .waking {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 1rem;
-    background: rgba(11, 13, 15, 0.85);
-    border-radius: 8px;
-  }
-
-  .waking[hidden] {
-    display: none;
-  }
-
-  .waking p {
-    margin: 0.25rem 0;
   }
 
   .status {
