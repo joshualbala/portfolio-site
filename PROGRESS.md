@@ -1,0 +1,77 @@
+# Progress
+
+Build log for the college projects portfolio, milestone by milestone.
+Updated as each step finishes; committed at the end of each milestone.
+
+Two repos:
+
+- `portfolio-site` (this repo, public): pages, demo interfaces, Markdown content.
+- `portfolio-demos` (private): the demo server, which runs the original course
+  code. Course code never goes in this repo.
+
+Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
+
+| # | Milestone | Status |
+| --- | --- | --- |
+| 1 | Private demo repo, course files, Docker image | ✅ 2026-12-06 |
+| 2 | Othello end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
+| 3 | Maze end to end | 🔄 |
+| 4 | Site shell and GitHub Pages deploy | ⏳ |
+| 5 | Datadew Valley and State Machine Visualizer | ⏳ |
+| 6 | DIAL.fm page | ⏳ |
+| 7 | Mosaic Learning+ guest mode | ⏳ |
+
+## 1. Private demo repo and Docker image ✅
+
+- ✅ Private repo `joshualbala/portfolio-demos` created; GitHub confirms it is private.
+- ✅ Othello and Maze source copied unchanged (checked byte for byte); no
+  binaries or build output.
+- ✅ Javalin gateway on Java 21, one adapter per project.
+- ✅ Safeguards: 32 KB request cap, 2-second limit per call, 60 requests a
+  minute per visitor, other sites refused, generic error messages.
+- ✅ Docker image builds and runs every test inside Linux.
+
+## 2. Othello end to end ✅
+
+- ✅ Adapter around the original board rules; turn order, passing and game end
+  added by the wrapper (said so on the page).
+- ✅ Tests: 500 random games against an independent reference Othello, 0
+  mismatches in legal moves, boards, turns, passes or scores.
+- ✅ API deployed on Render (free web service), auto-deploys on push.
+- ✅ Board in the browser (`/projects/othello/`): SVG board, legal moves
+  marked, score, turn, pass notice, game-over result, New game.
+- ✅ Waking screen: "Waking up the demo server, up to a minute" with a timer;
+  the game starts on its own when the server answers.
+- ✅ Tested in headless Chrome: a full 60-move game with two passes, New game,
+  and the waking screen with the server stopped then started.
+- 🙋 Text: the minimax paragraph and "What I learned" (marked `TODO(Josh)` in
+  `content/projects/othello.md`).
+
+## 3. Maze end to end 🔄
+
+- ✅ Maze API live on Render (`/api/maze/generate`, `/api/maze/solve`).
+- ⏳ Maze page: grid from the hex cells, row and column inputs up to 100,
+  Generate and Solve.
+- ⏳ Solving animation: full visit order, then the shortest path.
+- ⏳ Browser test.
+- 🙋 Text: project description and what you learned.
+
+## 4. Site shell and GitHub Pages ⏳
+
+- ⏳ Home page: bio, contact email, GitHub and LinkedIn, project cards.
+- ⏳ GitHub Actions workflow publishing to Pages.
+- 🙋 OK to push this repo; choose the address (`joshualbala.github.io/portfolio-site/`
+  or rename the repo for `joshualbala.github.io`); bio text, email, LinkedIn URL.
+
+## 5–7 ⏳
+
+Not started. Open items for Josh from the spec: teammates' and CS1680
+partner's OK to show Mosaic Learning+ and DIAL.fm; the course's OK for the
+State Machine Visualizer copy; the DIAL.fm video; a Piston API key.
+
+## Decisions and open questions
+
+- 🙋 Rate limit: 60 requests a minute per visitor may be tight if many people
+  share one campus address; raising it to 300 is one Render setting.
+- 🙋 `Networks-Final-Project` (DIAL.fm) is a public repo, against the spec's
+  rule for course code. Making it private needs your CS1680 partner's OK.

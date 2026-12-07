@@ -1,0 +1,49 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = 'College projects you can try in the browser.' } = Astro.props;
+const home = import.meta.env.BASE_URL;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={`${home}favicon.svg`} />
+    <title>{title}</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="prompt label" href={home}>josh@portfolio:~$<span class="cursor" aria-hidden="true"></span></a>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <script>
+      import { nudgeServer } from '../lib/demo-api';
+      // Start waking the demo server as soon as any page opens.
+      nudgeServer();
+    </script>
+  </body>
+</html>
+
+<style>
+  .site-header {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 1.25rem 1.25rem 0;
+  }
+
+  .prompt {
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.95rem;
+  }
+</style>

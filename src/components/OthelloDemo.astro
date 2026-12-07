@@ -1,0 +1,287 @@
+---
+// Two players on one screen. The board rules run on the private demo server;
+// this component only draws the state it gets back and sends clicks.
+---
+
+<section class="othello" data-othello aria-label="Othello demo">
+  <div class="bar">
+    <p class="score label" data-score aria-label="Score"></p>
+    <button class="secondary" data-new type="button" disabled>New game</button>
+  </div>
+
+  <div class="frame">
+    <svg class="board" viewBox="0 0 8 8" role="grid" aria-label="Othello board" data-board></svg>
+    <div class="waking" data-waking hidden>
+      <p class="label">Waking up the demo server, up to a minute</p>
+      <p class="muted"><span data-elapsed>0</span>s<span class="cursor" aria-hidden="true"></span></p>
+    </div>
+  </div>
+
+  <p class="status" data-status role="status" aria-live="polite">Loading…</p>
+</section>
+
+<script>
+  import { DemoError, post, waitForServer } from '../lib/demo-api';
+
+  type Player = 'B' | 'W';
+  interface GameState {
+    board: (Player | null)[][];
+    toMove: Player | null;
+    legalMoves: [number, number][];
+    score: { black: number; white: number };
+    gameOver: boolean;
+    winner: Player | 'draw' | null;
+    passed: boolean;
+  }
+
+  const SVG = 'http://www.w3.org/2000/svg';
+  const NAME: Record<Player, string> = { B: 'Black', W: 'White' };
+
+  function mount(root: HTMLElement) {
+    const board = root.querySelector<SVGSVGElement>('[data-board]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const score = root.querySelector<HTMLElement>('[data-score]')!;
+    const newGame = root.querySelector<HTMLButtonElement>('[data-new]')!;
+    const waking = root.querySelector<HTMLElement>('[data-waking]')!;
+    const elapsed = root.querySelector<HTMLElement>('[data-elapsed]')!;
+
+    let state: GameState | null = null;
+    let lastMove: [number, number] | null = null;
+    let busy = false;
+
+    function el(name: string, attrs: Record<string, string | number>) {
+      const node = document.createElementNS(SVG, name);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      return node;
+    }
+
+    function draw() {
+      board.replaceChildren();
+      board.append(el('rect', { x: 0, y: 0, width: 8, height: 8, class: 'felt' }));
+      for (let i = 1; i < 8; i++) {
+        board.append(el('line', { x1: i, y1: 0, x2: i, y2: 8, class: 'grid' }));
+        board.append(el('line', { x1: 0, y1: i, x2: 8, y2: i, class: 'grid' }));
+      }
+      if (!state) return;
+      const legal = new Set(state.legalMoves.map(([r, c]) => r * 8 + c));
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const piece = state.board[r][c];
+          if (piece) {
+            board.append(el('circle', { cx: c + 0.5, cy: r + 0.5, r: 0.4, class: `piece ${piece}` }));
+            if (lastMove && lastMove[0] === r && lastMove[1] === c) {
+              board.append(el('circle', { cx: c + 0.5, cy: r + 0.5, r: 0.08, class: 'last' }));
+            }
+          } else if (legal.has(r * 8 + c) && !busy) {
+            const cell = el('g', {
+              class: 'move',
+              role: 'button',
+              tabindex: 0,
+              'aria-label': `Play ${NAME[state.toMove!]} at row ${r + 1}, column ${c + 1}`,
+            });
+            cell.append(el('rect', { x: c, y: r, width: 1, height: 1, class: 'hit' }));
+            cell.append(el('circle', { cx: c + 0.5, cy: r + 0.5, r: 0.13, class: 'hint' }));
+            cell.addEventListener('click', () => play(r, c));
+            cell.addEventListener('keydown', (e) => {
+              const key = (e as KeyboardEvent).key;
+              if (key === 'Enter' || key === ' ') {
+                e.preventDefault();
+                play(r, c);
+              }
+            });
+            board.append(cell);
+          }
+        }
+      }
+    }
+
+    function describe() {
+      if (!state) return;
+      score.textContent = `● Black ${state.score.black}   ○ White ${state.score.white}`;
+      if (state.gameOver) {
+        const { black, white } = state.score;
+        status.textContent =
+          state.winner === 'draw'
+            ? `Game over: a draw, ${black} to ${white}.`
+            : `Game over: ${NAME[state.winner as Player]} wins, ${Math.max(black, white)} to ${Math.min(black, white)}.`;
+      } else if (state.passed) {
+        const mover = NAME[state.toMove!];
+        status.textContent = `${NAME[state.toMove === 'B' ? 'W' : 'B']} has no move, so ${mover} plays again.`;
+      } else {
+        status.textContent = `${NAME[state.toMove!]} to move. Legal moves are marked.`;
+      }
+    }
+
+    function showError(err: unknown) {
+      status.textContent = err instanceof DemoError ? err.message : 'Something went wrong.';
+      status.classList.add('error');
+    }
+
+    async function run(task: () => Promise<GameState>, move: [number, number] | null) {
+      busy = true;
+      newGame.disabled = true;
+      status.classList.remove('error');
+      draw();
+      try {
+        state = await task();
+        lastMove = move;
+      } catch (err) {
+        showError(err);
+        busy = false;
+        newGame.disabled = false;
+        draw();
+        return;
+      }
+      busy = false;
+      newGame.disabled = false;
+      draw();
+      describe();
+    }
+
+    function play(r: number, c: number) {
+      if (busy || !state || !state.toMove) return;
+      const current = state;
+      run(() => post<GameState>('/api/othello/move', {
+        board: current.board,
+        toMove: current.toMove,
+        move: [r, c],
+      }), [r, c]);
+    }
+
+    newGame.addEventListener('click', () => run(() => post<GameState>('/api/othello/new'), null));
+
+    draw();
+    (async () => {
+      try {
+        await waitForServer((seconds) => {
+          waking.hidden = false;
+          elapsed.textContent = String(seconds);
+          status.textContent = 'The demo server sleeps when nobody is using it.';
+        });
+      } catch (err) {
+        waking.hidden = true;
+        showError(err);
+        newGame.disabled = false;
+        return;
+      }
+      waking.hidden = true;
+      await run(() => post<GameState>('/api/othello/new'), null);
+    })();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-othello]').forEach(mount);
+</script>
+
+<style>
+  .othello {
+    margin: 1.5rem 0 2rem;
+    max-width: 30rem;
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .score {
+    margin: 0;
+    white-space: pre;
+    font-size: 0.95rem;
+  }
+
+  .frame {
+    position: relative;
+  }
+
+  .board {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .board :global(.felt) {
+    fill: #1d5c3a;
+  }
+
+  .board :global(.grid) {
+    stroke: #0e3a22;
+    stroke-width: 0.03;
+  }
+
+  .board :global(.piece.B) {
+    fill: #0b0d0f;
+    stroke: #3a444d;
+    stroke-width: 0.03;
+  }
+
+  .board :global(.piece.W) {
+    fill: #eef2f5;
+    stroke: #b8c2cb;
+    stroke-width: 0.03;
+  }
+
+  .board :global(.last) {
+    fill: var(--accent);
+  }
+
+  .board :global(.move) {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .board :global(.hit) {
+    fill: transparent;
+  }
+
+  .board :global(.hint) {
+    fill: var(--accent);
+    opacity: 0.75;
+  }
+
+  .board :global(.move:hover .hit),
+  .board :global(.move:focus-visible .hit) {
+    fill: rgba(126, 226, 168, 0.18);
+  }
+
+  .board :global(.move:focus-visible .hint) {
+    opacity: 1;
+  }
+
+  .waking {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1rem;
+    background: rgba(11, 13, 15, 0.85);
+    border-radius: 8px;
+  }
+
+  .waking[hidden] {
+    display: none;
+  }
+
+  .waking p {
+    margin: 0.25rem 0;
+  }
+
+  .status {
+    min-height: 1.6em;
+    margin: 0.75rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+  }
+
+  .status.error {
+    color: var(--danger);
+  }
+</style>

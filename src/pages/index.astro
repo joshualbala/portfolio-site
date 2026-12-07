@@ -1,0 +1,59 @@
+---
+// Placeholder home page; the full one (bio, links, cards) is milestone 4.
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+---
+
+<Base title="Josh · College projects">
+  <h1>College projects<span class="cursor" aria-hidden="true"></span></h1>
+  <p class="muted">Projects from Brown, running live in your browser.</p>
+
+  <ul class="cards">
+    {
+      projects.map((p) => (
+        <li>
+          <a href={`${import.meta.env.BASE_URL}projects/${p.id}/`}>
+            <span class="label">{p.data.title}</span>
+            <span class="muted">{p.data.summary}</span>
+            <span class="tag">{p.data.course}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</Base>
+
+<style>
+  .cards {
+    list-style: none;
+    padding: 0;
+    margin: 2rem 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1rem;
+  }
+
+  .cards a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    height: 100%;
+    padding: 1rem;
+    color: var(--text);
+    text-decoration: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .cards a:hover,
+  .cards a:focus-visible {
+    border-color: var(--accent);
+  }
+
+  .cards .tag {
+    align-self: flex-start;
+  }
+</style>
