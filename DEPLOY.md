@@ -62,6 +62,20 @@ site online.
   **Checks** workflow runs the guard, type check and build without
   publishing. Merge when it's green.
 
+## If the free plan runs out
+
+Render never runs past the free plan: if the month's 750 free hours or the
+bandwidth allowance are used up, it pauses ("suspends") the service until the
+1st of next month. Render only bills overages when a payment method is on
+file, so keep none there, or set a spend limit of $0 (Render dashboard →
+Billing).
+
+While the server is paused, demo pages wait 3 minutes, then say "The live
+demo isn't available right now" with a Try again button, and stop sending
+requests. The browser can't tell a paused server from a slow wake (a paused
+server's reply has no CORS headers), so the message names both possibilities.
+Render emails you as usage nears the limits.
+
 ## When something goes wrong
 
 | What you see | Why | Fix |
@@ -69,5 +83,5 @@ site online.
 | Deploy fails at "Keep course code out" | The guard found course code or a binary | Remove the file it names; course code goes in `portfolio-demos` |
 | Deploy fails at "Configure Pages" or "Publish" | Pages isn't set to GitHub Actions | First deploy, step 1; then re-run the workflow (Actions → the run → **Re-run all jobs**) |
 | The site loads without styles, or links 404 | `base` in `astro.config.mjs` doesn't match the address | `/portfolio-site/` for the repo as named, `/` for `joshualbala.github.io` |
-| A demo stays on "Waking up…" past two minutes | The server is down or out of free hours | Open the health URL above; check the Render dashboard; run **Demo server health** from the Actions tab |
+| A demo says "The live demo isn't available right now" | The server didn't answer within 3 minutes: paused for the month (free hours or bandwidth used up), restarting, or down | Open the health URL above; check the Render dashboard for "Suspended"; run **Demo server health** from the Actions tab. A paused server comes back on the 1st of the month |
 | A demo says "This server only answers the portfolio site" | The site is on an address the server doesn't allow (a custom domain) | Add it to `ALLOWED_ORIGINS` in the Render service's environment, comma-separated |

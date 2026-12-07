@@ -4,7 +4,12 @@
 export const DEMO_API: string =
   import.meta.env.PUBLIC_DEMO_API ?? 'https://portfolio-demos-oygs.onrender.com';
 
-const WAKE_LIMIT_MS = 120_000;
+// A sleeping free server usually wakes in about a minute; give it three. If it
+// still hasn't answered, it is probably paused (the free plan's monthly
+// allowance is used up) or restarting. The browser can't tell those apart
+// from a slow wake: a paused server's error page carries no CORS headers, so
+// it looks the same as no answer.
+export const WAKE_LIMIT_MS = Number(import.meta.env.PUBLIC_DEMO_WAKE_LIMIT_MS ?? 180_000);
 
 export class DemoError extends Error {
   constructor(
@@ -48,7 +53,7 @@ export async function waitForServer(onWaiting: (seconds: number) => void): Promi
         timer = setInterval(tick, 1000);
       }
       if (Date.now() - started > WAKE_LIMIT_MS) {
-        throw new DemoError('The demo server did not wake up. Try reloading in a minute.', 0);
+        throw new DemoError('The live demo isn\'t available right now.', 0);
       }
       await new Promise((r) => setTimeout(r, 2000));
     }

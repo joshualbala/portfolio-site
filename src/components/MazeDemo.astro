@@ -28,7 +28,7 @@ import DemoWaking from './DemoWaking.astro';
 
 <script>
   import { DemoError, post } from '../lib/demo-api';
-  import { whenAwake } from '../lib/waking';
+  import { startWhenAwake } from '../lib/waking';
 
   type Room = [number, number];
   interface Maze {
@@ -290,13 +290,7 @@ import DemoWaking from './DemoWaking.astro';
     }).observe(frame);
 
     draw();
-    (async () => {
-      if (await whenAwake(root, status)) {
-        await generate();
-      } else {
-        generateBtn.disabled = false;
-      }
-    })();
+    startWhenAwake(root, status, generate);
   }
 
   document.querySelectorAll<HTMLElement>('[data-maze]').forEach(mount);

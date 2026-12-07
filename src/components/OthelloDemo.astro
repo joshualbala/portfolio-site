@@ -20,7 +20,7 @@ import DemoWaking from './DemoWaking.astro';
 
 <script>
   import { DemoError, post } from '../lib/demo-api';
-  import { whenAwake } from '../lib/waking';
+  import { startWhenAwake } from '../lib/waking';
 
   type Player = 'B' | 'W';
   interface GameState {
@@ -148,13 +148,7 @@ import DemoWaking from './DemoWaking.astro';
     newGame.addEventListener('click', () => run(() => post<GameState>('/api/othello/new'), null));
 
     draw();
-    (async () => {
-      if (!(await whenAwake(root, status))) {
-        newGame.disabled = false;
-        return;
-      }
-      await run(() => post<GameState>('/api/othello/new'), null);
-    })();
+    startWhenAwake(root, status, () => run(() => post<GameState>('/api/othello/new'), null));
   }
 
   document.querySelectorAll<HTMLElement>('[data-othello]').forEach(mount);

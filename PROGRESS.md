@@ -16,7 +16,7 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 | 1 | Private demo repo, course files, Docker image | ✅ 2026-12-06 |
 | 2 | Othello end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
 | 3 | Maze end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
-| 4 | Site shell and GitHub Pages deploy | 🔄 workflows ready; home page and first deploy left |
+| 4 | Site shell and GitHub Pages deploy | 🔄 live; home page left |
 | 5 | Datadew Valley and State Machine Visualizer | 🔄 Datadew Valley done |
 | 6 | DIAL.fm page | ⏳ |
 | 7 | Mosaic Learning+ guest mode | ⏳ |
@@ -75,7 +75,13 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
   against planted files.
 - ✅ [DEPLOY.md](DEPLOY.md): deploy steps for Josh; [docs/github-actions.md](docs/github-actions.md):
   how the workflows work, with exercises.
-- 🙋 First deploy: Josh follows DEPLOY.md (turn on Pages, push).
+- ✅ First deploy: Pages set to GitHub Actions; Deploy site run passed;
+  Othello and Maze tested live in headless Chrome.
+- ✅ Server unavailable (for example, the free plan paused for the month):
+  after 75 seconds the waking screen says "Still waking up"; after 3 minutes
+  it shows "The live demo isn't available right now" with Try again and
+  stops sending requests. Shared by every demo through `lib/waking.ts`.
+  Tested with no server, then Try again once the server was back.
 - 🙋 OK to push this repo; choose the address (`joshualbala.github.io/portfolio-site/`
   or rename the repo for `joshualbala.github.io`); bio text, email, LinkedIn URL.
 
