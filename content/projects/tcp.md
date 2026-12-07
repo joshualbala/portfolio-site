@@ -9,8 +9,8 @@ order: 5
 
 ## About
 
-For CS1680, Brown's computer networks course, my partner and I built a
-virtual IP network and a TCP implementation on top of it, in Go. Each host
+A group project with Sola for CS1680, Brown's computer networks course. We
+built a virtual IP network and a TCP implementation on top of it, in Go. Each host
 and router is its own program; they talk to each other over UDP as if UDP
 were the wire. Routers learn routes from each other with RIP, and hosts open
 TCP connections across them: three-way handshake, sliding window,
@@ -34,8 +34,7 @@ What you see is what the programs printed, with real timings, replayed at
 twice the speed. The script and the diagram are added for this portfolio;
 the hosts and routers are the original code.
 
-<!-- TODO(Josh): credit your partner (name as they'd like it), say who did
-what, and anything else about the project. -->
+<!-- TODO(Josh): optionally, Sola's full name or a link, and who did what. -->
 
 ## What I learned
 

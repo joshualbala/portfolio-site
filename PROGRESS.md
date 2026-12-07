@@ -18,7 +18,7 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 | 3 | Maze end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
 | 4 | Site shell and GitHub Pages deploy | 🔄 live; home page left |
 | 5 | Datadew Valley and State Machine Visualizer | ✅ 2026-12-07 |
-| 5b | IP/TCP live demo | ✅ 2026-12-07 on branch `tcp-demo`; not merged until Sola agrees |
+| 5b | IP/TCP live demo | ✅ 2026-12-07 on branch `tcp-demo`; Sola agreed |
 | 6 | DIAL.fm page | ⏳ |
 | 7 | Mosaic Learning+ guest mode | ⏳ |
 
@@ -119,7 +119,7 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
   message, Run; the real output replays at twice the speed with the active
   node lit up. The page says the script and diagram were added for the
   portfolio.
-- 🙋 Sola's OK to show the project, before `tcp-demo` is merged and pushed.
+- ✅ Sola agreed to showing it (2026-12-07); credited as a group project.
 - 🙋 `tcp/pkg/lnxconfig` looks like course starter code. Is it fine to keep
   in the private repo? (It is never served.)
 - 🙋 Text: partner credit and what you learned (`TODO(Josh)` in
