@@ -17,7 +17,7 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 | 2 | Othello end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
 | 3 | Maze end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
 | 4 | Site shell and GitHub Pages deploy | 🔄 live; home page left |
-| 5 | Datadew Valley and State Machine Visualizer | 🔄 Datadew Valley done |
+| 5 | Datadew Valley and State Machine Visualizer | ✅ 2026-12-07 |
 | 6 | DIAL.fm page | ⏳ |
 | 7 | Mosaic Learning+ guest mode | ⏳ |
 
@@ -85,7 +85,7 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 - 🙋 OK to push this repo; choose the address (`joshualbala.github.io/portfolio-site/`
   or rename the repo for `joshualbala.github.io`); bio text, email, LinkedIn URL.
 
-## 5. Datadew Valley and State Machine Visualizer 🔄
+## 5. Datadew Valley and State Machine Visualizer ✅
 
 - ✅ Datadew Valley page (`/projects/datadew-valley/`) with an "Open Datadew
   Valley" link to its own live site (joshualbala.github.io/Datadew-Valley/)
@@ -96,7 +96,12 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
   run live elsewhere.
 - 🙋 Text: what the study looked at, your role, and what you learned (marked
   `TODO(Josh)` in `content/projects/datadew-valley.md`).
-- ⏳ State Machine Visualizer: waiting on the course's OK (see below).
+- ✅ State Machine Visualizer page (`/projects/state-machine-visualizer/`)
+  linking to the course's own live copy (cs0320.github.io/State-Machine-Visualizer/)
+  and its public repo (cs0320/State-Machine-Visualizer). Nothing is copied,
+  so the spec's open question (the course's OK for a copy) no longer applies.
+- 🙋 Text: your role and what you learned (marked `TODO(Josh)` in
+  `content/projects/state-machine-visualizer.md`).
 
 ## 6–7 ⏳
 
