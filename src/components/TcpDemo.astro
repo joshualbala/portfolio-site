@@ -1,0 +1,477 @@
+---
+// Runs the original vhost/vrouter programs on an example network on the
+// private demo server, then replays what each node printed.
+import DemoWaking from './DemoWaking.astro';
+---
+
+<section class="tcp" data-tcp aria-label="TCP demo">
+  <fieldset class="networks" data-networks disabled>
+    <legend class="label">network</legend>
+  </fieldset>
+
+  <div class="frame">
+    <svg class="diagram" data-diagram role="img" aria-label="Network diagram"></svg>
+    <DemoWaking />
+  </div>
+
+  <form class="send" data-form>
+    <label class="label" for="tcp-message">h1 sends</label>
+    <input id="tcp-message" name="message" maxlength="100" value="hello from h1" autocomplete="off" required />
+    <button type="submit" data-run disabled>Run</button>
+    <button type="button" class="secondary" data-skip hidden>Skip</button>
+  </form>
+
+  <p class="status" data-status role="status" aria-live="polite">Loading…</p>
+  <ol class="log" data-log aria-label="What each node printed"></ol>
+</section>
+
+<script>
+  import { DemoError, post } from '../lib/demo-api';
+  import { startWhenAwake } from '../lib/waking';
+
+  interface Node {
+    name: string;
+    kind: 'host' | 'router';
+    addresses: string[];
+  }
+  interface Link {
+    a: string;
+    b: string;
+    network: string;
+  }
+  interface Network {
+    id: string;
+    label: string;
+    nodes: Node[];
+    links: Link[];
+  }
+  interface Step {
+    t: number;
+    node: string;
+    kind: 'cmd' | 'out' | 'note';
+    text: string;
+  }
+  interface Result {
+    network: string;
+    message: string;
+    completed: boolean;
+    received: string;
+    durationMs: number;
+    steps: Step[];
+  }
+
+  const SVG = 'http://www.w3.org/2000/svg';
+  const REPLAY_SPEED = 2;
+  const HIGHLIGHT = /ESTABLISHED|Accepted new connection|Read \d+ bytes|CLOSE_WAIT|FIN_WAIT|Every router has a route/;
+
+  function mount(root: HTMLElement) {
+    const picker = root.querySelector<HTMLFieldSetElement>('[data-networks]')!;
+    const diagram = root.querySelector<SVGSVGElement>('[data-diagram]')!;
+    const form = root.querySelector<HTMLFormElement>('[data-form]')!;
+    const input = form.querySelector<HTMLInputElement>('input')!;
+    const runBtn = root.querySelector<HTMLButtonElement>('[data-run]')!;
+    const skipBtn = root.querySelector<HTMLButtonElement>('[data-skip]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const log = root.querySelector<HTMLOListElement>('[data-log]')!;
+
+    let networks: Network[] = [];
+    let current: Network | null = null;
+    let positions = new Map<string, { x: number; y: number }>();
+    let replayTimer = 0;
+    let finishReplay: (() => void) | null = null;
+
+    function setStatus(text: string, error = false) {
+      status.textContent = text;
+      status.classList.toggle('error', error);
+    }
+
+    function el(name: string, attrs: Record<string, string | number>, text?: string) {
+      const node = document.createElementNS(SVG, name);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    // Columns by hop count from h1; nodes at the same distance share a column.
+    function layout(net: Network) {
+      const adjacent = new Map<string, string[]>(net.nodes.map((n) => [n.name, []]));
+      for (const l of net.links) {
+        adjacent.get(l.a)!.push(l.b);
+        adjacent.get(l.b)!.push(l.a);
+      }
+      const depth = new Map<string, number>([['h1', 0]]);
+      const queue = ['h1'];
+      while (queue.length) {
+        const n = queue.shift()!;
+        for (const m of adjacent.get(n) ?? []) {
+          if (!depth.has(m)) {
+            depth.set(m, depth.get(n)! + 1);
+            queue.push(m);
+          }
+        }
+      }
+      const columns: string[][] = [];
+      for (const n of net.nodes) {
+        const d = depth.get(n.name) ?? 0;
+        (columns[d] ??= []).push(n.name);
+      }
+      const width = 100 * Math.max(columns.length, 2);
+      const height = 70 * Math.max(...columns.map((c) => c.length), 1) + 30;
+      const pos = new Map<string, { x: number; y: number }>();
+      columns.forEach((col, i) => {
+        col.forEach((name, j) => {
+          pos.set(name, { x: 50 + i * 100, y: ((j + 0.5) * (height - 30)) / col.length + 15 });
+        });
+      });
+      return { pos, width, height };
+    }
+
+    function drawDiagram(active?: string) {
+      if (!current) return;
+      const { pos, width, height } = layout(current);
+      positions = pos;
+      diagram.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      diagram.replaceChildren();
+      for (const l of current.links) {
+        const a = pos.get(l.a)!;
+        const b = pos.get(l.b)!;
+        diagram.append(el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'wire' }));
+      }
+      for (const n of current.nodes) {
+        const p = pos.get(n.name)!;
+        const g = el('g', { class: `node ${n.kind}${n.name === active ? ' active' : ''}` });
+        if (n.kind === 'router') {
+          g.append(el('rect', { x: p.x - 20, y: p.y - 14, width: 40, height: 28, rx: 6 }));
+        } else {
+          g.append(el('circle', { cx: p.x, cy: p.y, r: 18 }));
+        }
+        g.append(el('text', { x: p.x, y: p.y + 4, 'text-anchor': 'middle', class: 'name' }, n.name));
+        const ip = n.kind === 'host' ? n.addresses[0]?.split('/')[0] ?? '' : '';
+        if (ip) g.append(el('text', { x: p.x, y: p.y + 34, 'text-anchor': 'middle', class: 'ip' }, ip));
+        const title = el('title', {}, `${n.name} (${n.kind}): ${n.addresses.join(', ')}`);
+        g.append(title);
+        diagram.append(g);
+      }
+      diagram.setAttribute('aria-label', describe(current));
+    }
+
+    function describe(net: Network) {
+      const routers = net.nodes.filter((n) => n.kind === 'router').length;
+      return `${net.label}: hosts h1 and h2 joined by ${routers} router${routers === 1 ? '' : 's'}, ${net.links.length} links.`;
+    }
+
+    function choose(id: string) {
+      stopReplay();
+      current = networks.find((n) => n.id === id) ?? null;
+      log.replaceChildren();
+      drawDiagram();
+      if (current) setStatus(`${describe(current)} Press Run.`);
+    }
+
+    function addLine(step: Step) {
+      const li = document.createElement('li');
+      li.className = `step ${step.kind}${HIGHLIGHT.test(step.text) ? ' key' : ''}`;
+      const time = document.createElement('span');
+      time.className = 't';
+      time.textContent = `${(step.t / 1000).toFixed(2)}s`;
+      li.append(time);
+      if (step.node) {
+        const who = document.createElement('span');
+        who.className = `who ${step.node.startsWith('r') ? 'router' : step.node}`;
+        who.textContent = step.node;
+        li.append(who);
+      }
+      const text = document.createElement('span');
+      text.className = 'text';
+      text.textContent = step.kind === 'cmd' ? `$ ${step.text}` : step.text;
+      li.append(text);
+      log.append(li);
+      li.scrollIntoView({ block: 'nearest' });
+    }
+
+    function stopReplay() {
+      clearTimeout(replayTimer);
+      finishReplay?.();
+      finishReplay = null;
+      skipBtn.hidden = true;
+    }
+
+    function replay(result: Result) {
+      log.replaceChildren();
+      const steps = result.steps;
+      let i = 0;
+      const done = () => {
+        for (; i < steps.length; i++) addLine(steps[i]);
+        drawDiagram();
+        runBtn.disabled = false;
+        picker.disabled = false;
+        const routers = current?.nodes.filter((n) => n.kind === 'router').length ?? 0;
+        if (result.completed) {
+          setStatus(
+            `Delivered "${result.received}" from h1 to h2 across ${routers} router${routers === 1 ? '' : 's'} ` +
+              `in ${(result.durationMs / 1000).toFixed(1)} s of real time.`,
+          );
+        } else {
+          setStatus('The run stopped before finishing; the log shows how far it got.', true);
+        }
+      };
+      finishReplay = done;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        stopReplay();
+        return;
+      }
+      skipBtn.hidden = false;
+      setStatus('Replaying what each node printed, at twice the speed…');
+      const tick = () => {
+        if (i >= steps.length) {
+          stopReplay();
+          return;
+        }
+        const step = steps[i++];
+        addLine(step);
+        drawDiagram(step.node || undefined);
+        const next = steps[i];
+        const gap = next ? Math.min(600, Math.max(15, (next.t - step.t) / REPLAY_SPEED)) : 0;
+        replayTimer = window.setTimeout(tick, gap);
+      };
+      tick();
+    }
+
+    async function run() {
+      if (!current) return;
+      stopReplay();
+      runBtn.disabled = true;
+      picker.disabled = true;
+      log.replaceChildren();
+      const count = current.nodes.length;
+      const started = Date.now();
+      setStatus(`Starting ${count} programs and waiting for the routers to share routes…`);
+      const timer = setInterval(() => {
+        setStatus(
+          `Starting ${count} programs and waiting for the routers to share routes… ${Math.floor((Date.now() - started) / 1000)}s`,
+        );
+      }, 1000);
+      try {
+        const result = await post<Result>('/api/tcp/run', { network: current.id, message: input.value });
+        clearInterval(timer);
+        replay(result);
+      } catch (err) {
+        clearInterval(timer);
+        setStatus(err instanceof DemoError ? err.message : 'Something went wrong.', true);
+        runBtn.disabled = false;
+        picker.disabled = false;
+      }
+    }
+
+    async function load() {
+      try {
+        const data = await post<{ networks: Network[] }>('/api/tcp/networks');
+        networks = data.networks;
+      } catch (err) {
+        setStatus(err instanceof DemoError ? err.message : 'Something went wrong.', true);
+        return;
+      }
+      for (const [i, n] of networks.entries()) {
+        const label = document.createElement('label');
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = 'network';
+        radio.value = n.id;
+        radio.checked = i === 0;
+        radio.addEventListener('change', () => choose(n.id));
+        label.append(radio, ` ${n.label}`);
+        picker.append(label);
+      }
+      picker.disabled = false;
+      runBtn.disabled = false;
+      choose(networks[0].id);
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      run();
+    });
+    skipBtn.addEventListener('click', stopReplay);
+    startWhenAwake(root, status, load);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-tcp]').forEach(mount);
+</script>
+
+<style>
+  .tcp {
+    margin: 1.5rem 0 2rem;
+  }
+
+  .networks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    border: 0;
+    padding: 0;
+    margin: 0 0 0.75rem;
+    font-size: 0.9rem;
+  }
+
+  .networks legend {
+    float: left;
+    margin-right: 0.5rem;
+    color: var(--muted);
+  }
+
+  .networks :global(label) {
+    cursor: pointer;
+  }
+
+  .networks :global(input) {
+    accent-color: var(--accent);
+  }
+
+  .frame {
+    position: relative;
+    min-height: 9rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .diagram {
+    display: block;
+    width: 100%;
+    max-height: 18rem;
+  }
+
+  .diagram :global(.wire) {
+    stroke: var(--muted);
+    stroke-width: 1.5;
+  }
+
+  .diagram :global(.node circle),
+  .diagram :global(.node rect) {
+    fill: var(--bg);
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    transition: stroke 0.15s, fill 0.15s;
+  }
+
+  .diagram :global(.node.host circle) {
+    stroke: #7cc4ff;
+  }
+
+  .diagram :global(.node.active circle),
+  .diagram :global(.node.active rect) {
+    stroke: var(--accent);
+    fill: #173326;
+    stroke-width: 2.5;
+  }
+
+  .diagram :global(.name) {
+    fill: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .diagram :global(.ip) {
+    fill: var(--muted);
+    font-family: var(--mono);
+    font-size: 9px;
+  }
+
+  .send {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0.9rem 0 0;
+  }
+
+  .send label {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  .send input {
+    flex: 1 1 14rem;
+    font: inherit;
+    font-family: var(--mono);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.4rem 0.6rem;
+  }
+
+  .status {
+    min-height: 1.6em;
+    margin: 0.75rem 0 0.5rem;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+  }
+
+  .status.error {
+    color: var(--danger);
+  }
+
+  .log {
+    list-style: none;
+    margin: 0;
+    padding: 0.5rem 0;
+    max-height: 26rem;
+    overflow: auto;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    background: #07090a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .log:empty {
+    display: none;
+  }
+
+  .log :global(.step) {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0 0.75rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .log :global(.t) {
+    flex: 0 0 3.4rem;
+    color: #5c6670;
+    text-align: right;
+  }
+
+  .log :global(.who) {
+    flex: 0 0 1.6rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .log :global(.who.h1) {
+    color: #7cc4ff;
+  }
+
+  .log :global(.who.h2) {
+    color: #ff9f6b;
+  }
+
+  .log :global(.step.cmd .text) {
+    color: var(--text);
+  }
+
+  .log :global(.step.out .text) {
+    color: var(--muted);
+  }
+
+  .log :global(.step.note) {
+    color: var(--text);
+    font-style: italic;
+  }
+
+  .log :global(.step.key .text) {
+    color: var(--accent);
+  }
+</style>

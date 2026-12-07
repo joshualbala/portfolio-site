@@ -3,11 +3,13 @@ import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import OthelloDemo from '../../components/OthelloDemo.astro';
 import MazeDemo from '../../components/MazeDemo.astro';
+import TcpDemo from '../../components/TcpDemo.astro';
 
 // Interactive demos by project file name. A project without one shows its text only.
 const demos = {
   othello: OthelloDemo,
   maze: MazeDemo,
+  tcp: TcpDemo,
 } as const;
 
 export async function getStaticPaths() {

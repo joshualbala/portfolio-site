@@ -18,6 +18,7 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
 | 3 | Maze end to end | ✅ 2026-12-06 (site not public yet: milestone 4) |
 | 4 | Site shell and GitHub Pages deploy | 🔄 live; home page left |
 | 5 | Datadew Valley and State Machine Visualizer | ✅ 2026-12-07 |
+| 5b | IP/TCP live demo | ✅ 2026-12-07 on branch `tcp-demo`; not merged until Sola agrees |
 | 6 | DIAL.fm page | ⏳ |
 | 7 | Mosaic Learning+ guest mode | ⏳ |
 
@@ -102,6 +103,27 @@ Status key: ✅ done · 🔄 in progress · ⏳ not started · 🙋 needs Josh
   so the spec's open question (the course's OK for a copy) no longer applies.
 - 🙋 Text: your role and what you learned (marked `TODO(Josh)` in
   `content/projects/state-machine-visualizer.md`).
+
+## 5b. IP/TCP live demo ✅ (branch `tcp-demo`)
+
+- ✅ CS1680 Go code (`cmd/`, `pkg/`, `go.mod`, the four example networks)
+  copied unchanged into `portfolio-demos/tcp/`. Left out: `util/`, test
+  files, the PDF/PNG and editor settings.
+- ✅ The Docker image builds `vhost` and `vrouter` from source in a Go stage;
+  no binaries are committed.
+- ✅ `POST /api/tcp/run` starts one program per node on fresh UDP ports and
+  types a script at their prompts (listen, connect, send, read, close).
+  Runs take 4–6 s, also with a tenth of a CPU (tested with `--cpus 0.1`).
+  Two runs at a time; 15-second limit for this endpoint only.
+- ✅ Page `/projects/tcp/`: choose a network, see it as a diagram, type a
+  message, Run; the real output replays at twice the speed with the active
+  node lit up. The page says the script and diagram were added for the
+  portfolio.
+- 🙋 Sola's OK to show the project, before `tcp-demo` is merged and pushed.
+- 🙋 `tcp/pkg/lnxconfig` looks like course starter code. Is it fine to keep
+  in the private repo? (It is never served.)
+- 🙋 Text: partner credit and what you learned (`TODO(Josh)` in
+  `content/projects/tcp.md`).
 
 ## 6–7 ⏳
 

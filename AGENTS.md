@@ -29,7 +29,7 @@ components, checks and commits.
 | `content/projects/<slug>.md` | One file per project: header fields, then page text |
 | `src/content.config.ts` | The header fields each project file must have |
 | `src/pages/projects/[slug].astro` | Project page template; the `demos` map wires live demos to slugs |
-| `src/components/*Demo.astro` | Live demo interfaces (Othello, Maze) |
+| `src/components/*Demo.astro` | Live demo interfaces (Othello, Maze, TCP) |
 | `src/lib/demo-api.ts`, `src/lib/waking.ts` | Calls to the demo server and its waking screen |
 | `public/projects/<slug>/` | Built static apps served as they are |
 | `scripts/guard-course-code.mjs` | The check that keeps course code out |
